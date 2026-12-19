@@ -185,7 +185,7 @@ export function TaskCard({ task, showDoingToggle = false, hideProject = false }:
           <ValidationBadge task={task} />
           <RecurringBadge task={task} />
           {!hideProject && <ProjectChip task={task} />}
-          {area && <AreaChip name={area.name} color={area.color} />}
+          {area && <AreaChip name={area.label} color={area.color} />}
           <DateLabel task={task} />
           {task.subtasks.length > 0 && (
             <span className="inline-flex items-center gap-1 text-xs text-muted">

@@ -10,6 +10,7 @@ import { DateLabel, DepBadge, DoingToggle, DoneCheck, OverdueBadge, ProjectChip,
 import { useBlockGuard } from '../components/BlockGuard'
 import { useEditor } from '../components/TaskEditor'
 import { AreaChip, EmptyState, PriorityFlag, StatusSelect } from '../components/ui'
+import { AreaOptions } from '../components/AreaModal'
 
 type DateFilter = 'any' | 'today' | 'overdue' | 'week' | 'none' | 'with'
 type StatusFilter = 'all' | 'open' | Status
@@ -37,7 +38,7 @@ function load(): Filters {
 
 export function Tasks() {
   const { t } = useSettings()
-  const { tasks, areas, areaById, tagById } = useData()
+  const { tasks, areas, areaById, tagById, inArea } = useData()
   const { setStatus } = useBlockGuard()
   const { openEdit } = useEditor()
   const [params, setParams] = useSearchParams()
@@ -70,7 +71,7 @@ export function Tasks() {
         const tagText = x.task_tags.map((tt) => tagById.get(tt.tag_id)?.name ?? '').join(' ')
         if (!`${x.title} ${x.description ?? ''} ${tagText}`.toLowerCase().includes(q)) return false
       }
-      if (f.area === 'none' ? x.area_id !== null : f.area && x.area_id !== f.area) return false
+      if (!inArea(x.area_id, f.area)) return false
       if (f.priority && x.priority !== f.priority) return false
       if (f.status === 'open' ? !isOpen(x) : f.status !== 'all' && x.status !== f.status) return false
       switch (f.date) {
@@ -94,17 +95,13 @@ export function Tasks() {
       return b.created_at.localeCompare(a.created_at)
     })
     return out
-  }, [tasks, base, f.area, tagById]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tasks, base, f.area, tagById, inArea]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const filterControls = (
     <>
       <select className="input" value={f.area} onChange={(e) => set('area', e.target.value)} aria-label={t.area}>
         <option value="">{t.all_areas}</option>
-        {areas.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ))}
+        <AreaOptions areas={areas} />
         <option value="none">{t.no_area}</option>
       </select>
       <select className="input" value={f.priority} onChange={(e) => set('priority', e.target.value as Filters['priority'])} aria-label={t.priority}>
@@ -149,7 +146,7 @@ export function Tasks() {
   return (
     <>
       <PageHeader
-        title={currentArea ? currentArea.name : t.tasks_title}
+        title={currentArea ? currentArea.label : t.tasks_title}
         subtitle={
           <span className="inline-flex items-center gap-2">
             {currentArea && <span className="h-2.5 w-2.5 rounded-[4px]" style={{ background: currentArea.color }} />}
@@ -235,7 +232,7 @@ export function Tasks() {
                           </div>
                         )}
                       </td>
-                      <td className="py-3 pr-4">{area ? <AreaChip name={area.name} color={area.color} /> : <span className="text-xs text-muted">—</span>}</td>
+                      <td className="py-3 pr-4">{area ? <AreaChip name={area.label} color={area.color} /> : <span className="text-xs text-muted">—</span>}</td>
                       <td className="py-3 pr-4">
                         <PriorityFlag p={x.priority} withLabel />
                       </td>

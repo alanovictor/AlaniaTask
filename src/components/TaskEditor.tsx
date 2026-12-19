@@ -7,6 +7,7 @@ import { useSettings } from '../lib/settings'
 import { CLOSED, PRIORITIES, PRIORITY_COLOR, STATUSES, STATUS_COLOR, type Task } from '../lib/types'
 import { Field, Modal, Segmented, Toggle } from './ui'
 import { ReminderField } from './ReminderField'
+import { AreaOptions } from './AreaModal'
 
 interface EditorCtx {
   openNew: (partial?: Partial<TaskDraft>) => void
@@ -172,11 +173,7 @@ function TaskEditorModal({ initial, onClose }: { initial: TaskDraft; onClose: ()
           <Field label={t.area}>
             <select className="input" value={d.area_id ?? ''} onChange={(e) => set('area_id', e.target.value || null)}>
               <option value="">{t.no_area}</option>
-              {areas.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
+              <AreaOptions areas={areas} />
             </select>
           </Field>
           <Field label={t.status}>

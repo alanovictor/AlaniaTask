@@ -9,6 +9,7 @@ import { useBlockGuard } from '../components/BlockGuard'
 import { useEditor } from '../components/TaskEditor'
 import { DepBadge, ProjectChip } from '../components/TaskCard'
 import { AreaChip } from '../components/ui'
+import { AreaOptions } from '../components/AreaModal'
 
 interface Filters {
   project: string // '' todos, 'none' sem projeto, ou id
@@ -42,7 +43,7 @@ interface Drag {
 
 export function Kanban() {
   const { t } = useSettings()
-  const { tasks, areas, projects, areaById, projectById } = useData()
+  const { tasks, areas, projects, areaById, projectById, inArea } = useData()
   const { setStatus } = useBlockGuard()
   const { openNew, openEdit } = useEditor()
   const [f, setF] = useState<Filters>(loadFilters)
@@ -70,7 +71,7 @@ export function Kanban() {
     const visible = tasks.filter(
       (x) =>
         (projectFilter === '' || (projectFilter === 'none' ? !x.project_id : x.project_id === projectFilter)) &&
-        (areaFilter === '' || (areaFilter === 'none' ? !x.area_id : x.area_id === areaFilter)),
+        inArea(x.area_id, areaFilter),
     )
     const out = {} as Record<Status, { list: Task[]; hidden: number }>
     for (const s of STATUSES) {
@@ -82,7 +83,7 @@ export function Kanban() {
       } else out[s] = { list: all.sort(byPriority), hidden: 0 }
     }
     return out
-  }, [tasks, projectFilter, areaFilter, f.allClosed])
+  }, [tasks, projectFilter, areaFilter, f.allClosed, inArea])
 
   const hiddenClosed = columns.done.hidden + columns.validated.hidden
 
@@ -197,11 +198,7 @@ export function Kanban() {
         <select className="input" value={areaFilter} onChange={(e) => setF((p) => ({ ...p, area: e.target.value }))} aria-label={t.area}>
           <option value="">{t.all_areas}</option>
           <option value="none">{t.no_area}</option>
-          {areas.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
+          <AreaOptions areas={areas} />
         </select>
         {(hiddenClosed > 0 || f.allClosed) && (
           <button className="btn btn-ghost justify-start px-2 text-sm sm:justify-center" onClick={() => setF((p) => ({ ...p, allClosed: !p.allClosed }))}>
@@ -300,7 +297,7 @@ function KanbanCard({
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <DepBadge task={task} />
         <ProjectChip task={task} />
-        {area && <AreaChip name={area.name} color={area.color} />}
+        {area && <AreaChip name={area.label} color={area.color} />}
         {task.date && (
           <span className={`inline-flex items-center gap-1 text-xs ${late ? 'font-semibold text-danger' : 'text-muted'}`}>
             <CalendarDays size={12} />

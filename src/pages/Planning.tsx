@@ -158,7 +158,7 @@ export function Planning() {
           {!compact && area && (
             <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-muted">
               <span className="h-1.5 w-1.5 shrink-0 rounded-[2px]" style={{ background: area.color }} />
-              {area.name}
+              {area.label}
             </span>
           )}
         </span>

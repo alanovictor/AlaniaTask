@@ -121,3 +121,8 @@ Nomes em português no app: Hoje (Doing), Tarefas, Planejamento, Projetos, Valid
    - Saiu do Hoje (sem data, outra data, excluída) → apaga do Google. Apagada no Google pelo usuário → não recria no mesmo dia.
    - Tarefa criada direto no Google é ignorada.
    - OAuth: escopo só `tasks`, redirect `https://alanovictor.github.io/AlaniaTask/google.html` (repassa code/state no hash para #/settings; fora do fallback do service worker). GOOGLE_CLIENT_ID/GOOGLE_CLIENT_SECRET nos secrets da função (o usuário cola o secret). Refresh token em `google_links` (tabela fechada); vínculo em `gtask_map`.
+
+## Subáreas
+- Um nível só (área › subárea): `areas.parent_id` (migração 0010). Gatilho `check_area_parent` bloqueia neta e impede que área com subáreas vire subárea; `release_subareas` solta as filhas (com a cor que usavam) ao excluir a mãe.
+- `areas.color` nulo numa subárea = herda da mãe. No app, `resolveAreas` (data.tsx) entrega `areas` em ordem de árvore com `color` resolvida, `own_color`, `label` ("Mãe › Sub") e `children`.
+- Filtros usam `inArea(areaId, filtro)`: filtrar pela mãe inclui as subáreas. Selos mostram `label`; seletores usam `<AreaOptions>`.

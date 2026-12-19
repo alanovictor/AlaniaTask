@@ -22,7 +22,7 @@ export function Logo({ size = 32 }: { size?: number }) {
 
 export function Layout({ children }: { children: ReactNode }) {
   const { t } = useSettings()
-  const { tasks, areas, depIndex, taskById } = useData()
+  const { tasks, areas, depIndex, taskById, inArea } = useData()
   const { openNew } = useEditor()
   const location = useLocation()
   const [collapsed, setCollapsed] = useState(() => {
@@ -168,12 +168,12 @@ export function Layout({ children }: { children: ReactNode }) {
             ) : (
               areas.map((a) => {
                 const active = location.pathname === '/tasks' && activeArea === a.id
-                const count = tasks.filter((x) => x.area_id === a.id && isOpen(x)).length
+                const count = tasks.filter((x) => inArea(x.area_id, a.id) && isOpen(x)).length
                 return (
                   <Link
                     key={a.id}
                     to={`/tasks?area=${a.id}`}
-                    className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors ${active ? 'bg-accent-soft text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg'}`}
+                    className={`flex items-center gap-3 rounded-xl py-2 pr-3 text-sm transition-colors ${a.parent_id ? 'pl-8' : 'pl-3'} ${active ? 'bg-accent-soft text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg'}`}
                   >
                     <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: a.color }} />
                     <span className="flex-1 truncate">{a.name}</span>

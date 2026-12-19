@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
-import type { Area, Priority, Project, Status, Subtask, Tag, Task, TaskDep } from './types'
+import type { Area, AreaRow, Priority, Project, Status, Subtask, Tag, Task, TaskDep } from './types'
 import { indexDeps, type DepIndex } from './projects'
 import type { Recurrence } from './recurrence'
 import { addDays, today } from './dates'
@@ -48,14 +48,16 @@ interface DataCtx {
   taskById: Map<string, Task>
   projectById: Map<string, Project>
   areaById: Map<string, Area>
+  /** a tarefa (areaId) entra no filtro? Filtrar pela área-mãe inclui as subáreas. */
+  inArea: (areaId: string | null, filterId: string) => boolean
   tagById: Map<string, Tag>
   reload: () => Promise<void>
   saveTask: (d: TaskDraft) => Promise<void>
   patchTask: (id: string, patch: Partial<Pick<Task, 'status' | 'date' | 'time' | 'priority' | 'area_id' | 'standby' | 'standby_at'>>) => Promise<void>
   toggleSubtask: (s: Subtask) => Promise<void>
   deleteTask: (id: string) => Promise<void>
-  addArea: (name: string, color: string) => Promise<void>
-  updateArea: (id: string, patch: Partial<Pick<Area, 'name' | 'color'>>) => Promise<void>
+  addArea: (name: string, color: string | null, parentId?: string | null) => Promise<void>
+  updateArea: (id: string, patch: Partial<Pick<AreaRow, 'name' | 'color' | 'parent_id'>>) => Promise<void>
   deleteArea: (id: string) => Promise<void>
   saveRecurrence: (d: RecurrenceDraft) => Promise<void>
   setRecurrenceActive: (id: string, active: boolean) => Promise<void>
@@ -78,6 +80,20 @@ const Ctx = createContext<DataCtx | null>(null)
 
 const TASK_SELECT = '*, subtasks(*), task_tags(tag_id)'
 
+/** Ordena em árvore (mãe seguida das subáreas) e resolve cor/rótulo. */
+export function resolveAreas(rows: AreaRow[]): Area[] {
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  const tops = rows.filter((r) => !r.parent_id || !byId.has(r.parent_id))
+  const out: Area[] = []
+  for (const p of tops) {
+    const kids = rows.filter((r) => r.parent_id === p.id)
+    const color = p.color ?? '#8b8a85'
+    out.push({ ...p, parent_id: null, color, own_color: p.color, label: p.name, children: kids.map((k) => k.id) })
+    for (const k of kids) out.push({ ...k, color: k.color ?? color, own_color: k.color, label: `${p.name} › ${k.name}`, children: [] })
+  }
+  return out
+}
+
 function sortSubtasks(t: Task): Task {
   return { ...t, subtasks: [...(t.subtasks ?? [])].sort((a, b) => a.position - b.position) }
 }
@@ -85,7 +101,8 @@ function sortSubtasks(t: Task): Task {
 export function DataProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [areas, setAreas] = useState<Area[]>([])
+  const [areaRows, setAreas] = useState<AreaRow[]>([])
+  const areas = useMemo(() => resolveAreas(areaRows), [areaRows])
   const [tags, setTags] = useState<Tag[]>([])
   const [tasks, setTasks] = useState<Task[]>([])
   const [recurrences, setRecurrences] = useState<Recurrence[]>([])
@@ -108,7 +125,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setError(err.message)
     } else {
       setError(null)
-      setAreas(a.data as Area[])
+      setAreas(a.data as AreaRow[])
       setTags(g.data as Tag[])
       setTasks((k.data as Task[]).map(sortSubtasks))
       setRecurrences(rc.data as Recurrence[])
@@ -258,13 +275,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   )
 
   const addArea = useCallback(
-    async (name: string, color: string) => {
-      const position = areas.length ? Math.max(...areas.map((a) => a.position)) + 1 : 0
-      const { error } = await supabase.from('areas').insert({ name: name.trim(), color, position })
+    async (name: string, color: string | null, parentId: string | null = null) => {
+      const position = areaRows.length ? Math.max(...areaRows.map((a) => a.position)) + 1 : 0
+      const { error } = await supabase.from('areas').insert({ name: name.trim(), color: parentId ? color : (color ?? '#8b8a85'), parent_id: parentId, position })
       if (error) throw error
       await reload()
     },
-    [areas, reload],
+    [areaRows, reload],
   )
 
   const updateArea = useCallback<DataCtx['updateArea']>(
@@ -372,6 +389,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [reload],
   )
 
+  const areaById = useMemo(() => new Map(areas.map((a) => [a.id, a])), [areas])
+
   const value = useMemo<DataCtx>(
     () => ({
       loading,
@@ -387,7 +406,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       depIndex: indexDeps(deps),
       taskById: new Map(tasks.map((x) => [x.id, x])),
       projectById: new Map(projects.map((p) => [p.id, p])),
-      areaById: new Map(areas.map((a) => [a.id, a])),
+      areaById,
+      inArea: (areaId, filterId) => {
+        if (filterId === '') return true
+        if (filterId === 'none') return !areaId
+        if (!areaId) return false
+        return areaId === filterId || areaById.get(areaId)?.parent_id === filterId
+      },
       tagById: new Map(tags.map((t) => [t.id, t])),
       reload,
       saveTask,
@@ -404,7 +429,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       deleteProject,
       linkTasks,
     }),
-    [loading, error, areas, tags, tasks, recurrences, projects, deps, saveProject, deleteProject, linkTasks, saveRecurrence, setRecurrenceActive, deleteRecurrence, reload, saveTask, patchTask, toggleSubtask, deleteTask, addArea, updateArea, deleteArea],
+    [loading, error, areas, areaById, tags, tasks, recurrences, projects, deps, saveProject, deleteProject, linkTasks, saveRecurrence, setRecurrenceActive, deleteRecurrence, reload, saveTask, patchTask, toggleSubtask, deleteTask, addArea, updateArea, deleteArea],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

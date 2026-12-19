@@ -7,6 +7,7 @@ import { useSettings } from '../lib/settings'
 import { PRIORITIES, PRIORITY_COLOR } from '../lib/types'
 import { Field, Modal, Segmented, Toggle } from './ui'
 import { ReminderField } from './ReminderField'
+import { AreaOptions } from './AreaModal'
 
 export function emptyRecurrence(): RecurrenceDraft {
   const start = today()
@@ -280,11 +281,7 @@ export function RecurrenceEditor({ initial, generatedCount = 0, lastGenerated = 
         <Field label={t.area}>
           <select className="input" value={d.area_id ?? ''} onChange={(e) => set('area_id', e.target.value || null)}>
             <option value="">{t.no_area}</option>
-            {areas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
+            <AreaOptions areas={areas} />
           </select>
         </Field>
 

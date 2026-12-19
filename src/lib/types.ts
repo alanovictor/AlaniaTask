@@ -24,11 +24,24 @@ export const STATUS_COLOR: Record<Status, string> = {
 
 export const PRIORITY_RANK: Record<Priority, number> = { urgent: 0, high: 1, medium: 2, low: 3 }
 
-export interface Area {
+/** linha da tabela areas */
+export interface AreaRow {
   id: string
   name: string
-  color: string
+  /** nulo numa subárea = herda da área-mãe */
+  color: string | null
+  parent_id: string | null
   position: number
+  created_at: string
+}
+
+/** área já resolvida para a tela: cor herdada e rótulo "Mãe › Sub" */
+export interface Area extends Omit<AreaRow, 'color'> {
+  color: string
+  own_color: string | null
+  label: string
+  /** ids das subáreas (vazio para subáreas) */
+  children: string[]
 }
 
 export interface Tag {

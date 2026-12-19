@@ -537,7 +537,7 @@ function LinkTasksModal({ projectId, onClose }: { projectId: string; onClose: ()
                       {on && <Check size={14} strokeWidth={3} />}
                     </span>
                     <span className={`min-w-0 flex-1 truncate text-sm ${isClosed(x) ? 'text-muted line-through' : ''}`}>{x.title}</span>
-                    {area && <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: area.color }} title={area.name} />}
+                    {area && <span className="h-2 w-2 shrink-0 rounded-sm" style={{ background: area.color }} title={area.label} />}
                     <StatusPill s={x.status} />
                   </button>
                 </li>

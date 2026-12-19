@@ -8,12 +8,14 @@ import { useSettings } from '../lib/settings'
 import { AREA_COLORS, type Area } from '../lib/types'
 import { PageHeader } from '../components/Layout'
 import { ColorPicker, Segmented } from '../components/ui'
+import { ParentSelect } from '../components/AreaModal'
 
 export function Settings({ email, userId }: { email: string; userId: string }) {
   const { t, theme, setTheme, lang, setLang } = useSettings()
   const { areas, tasks, addArea, deleteArea } = useData()
   const [name, setName] = useState('')
   const [color, setColor] = useState(AREA_COLORS[0])
+  const [parent, setParent] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const add = async (e: React.FormEvent) => {
@@ -21,9 +23,9 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
     if (!name.trim()) return
     setBusy(true)
     try {
-      await addArea(name, color)
+      await addArea(name, parent ? null : color, parent)
       setName('')
-      setColor(AREA_COLORS[(areas.length + 1) % AREA_COLORS.length])
+      if (!parent) setColor(AREA_COLORS[(areas.filter((a) => !a.parent_id).length + 1) % AREA_COLORS.length])
     } catch {
       alert(t.error_generic)
     }
@@ -34,10 +36,15 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
     <>
       <PageHeader title={t.settings_title} />
       <div className="grid max-w-2xl grid-cols-[minmax(0,1fr)] gap-6">
-        <Card title={t.areas} hint={t.areas_hint}>
+        <Card title={t.areas} hint={t.areas_hint_sub}>
           <ul className="mb-4 space-y-1.5">
             {areas.map((a) => (
-              <AreaRow key={a.id} area={a} count={tasks.filter((x) => x.area_id === a.id).length} onDelete={() => confirm(t.confirm_delete_area) && deleteArea(a.id).catch(() => alert(t.error_generic))} />
+              <AreaRow
+                key={a.id}
+                area={a}
+                count={tasks.filter((x) => x.area_id === a.id).length}
+                onDelete={() => confirm(a.children.length ? t.confirm_delete_parent_area : t.confirm_delete_area) && deleteArea(a.id).catch(() => alert(t.error_generic))}
+              />
             ))}
           </ul>
           <form onSubmit={add} className="space-y-3">
@@ -48,7 +55,13 @@ export function Settings({ email, userId }: { email: string; userId: string }) {
                 <span className="hidden sm:inline">{t.add}</span>
               </button>
             </div>
-            <ColorPicker value={color} onChange={setColor} />
+            {areas.some((a) => !a.parent_id) && (
+              <label className="flex items-center gap-2 text-sm">
+                <span className="shrink-0 text-muted">{t.area_parent}</span>
+                <ParentSelect value={parent} onChange={setParent} />
+              </label>
+            )}
+            {!parent && <ColorPicker value={color} onChange={setColor} />}
           </form>
         </Card>
 
@@ -125,13 +138,22 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
 }
 
 function AreaRow({ area, count, onDelete }: { area: Area; count: number; onDelete: () => void }) {
-  const { updateArea } = useData()
+  const { t } = useSettings()
+  const { updateArea, areaById } = useData()
   const [name, setName] = useState(area.name)
-  const [picking, setPicking] = useState(false)
+  const [open, setOpen] = useState(false)
+  const parent = area.parent_id ? areaById.get(area.parent_id) : undefined
+  const inherits = !!parent && !area.own_color
   return (
-    <li className="rounded-xl bg-surface-2 px-3 py-2">
+    <li className={`rounded-xl bg-surface-2 px-3 py-2 ${parent ? 'ml-6' : ''}`}>
       <div className="flex items-center gap-3">
-        <button className="h-4 w-4 shrink-0 rounded" style={{ background: area.color }} onClick={() => setPicking(!picking)} aria-label="Cor" />
+        <button
+          className={`h-4 w-4 shrink-0 rounded ${inherits ? 'ring-1 ring-line ring-offset-1 ring-offset-surface-2' : ''}`}
+          style={{ background: area.color }}
+          onClick={() => setOpen(!open)}
+          aria-label="Cor"
+          title={inherits ? t.area_inherits.replace('{name}', parent.name) : undefined}
+        />
         <input
           className="flex-1 bg-transparent text-sm font-medium outline-none"
           value={name}
@@ -144,15 +166,42 @@ function AreaRow({ area, count, onDelete }: { area: Area; count: number; onDelet
           <Trash2 size={16} />
         </button>
       </div>
-      {picking && (
-        <div className="mt-2.5">
-          <ColorPicker
-            value={area.color}
-            onChange={(c) => {
-              updateArea(area.id, { color: c }).catch(() => {})
-              setPicking(false)
-            }}
-          />
+      {open && (
+        <div className="mt-2.5 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <ColorPicker
+              value={area.own_color ?? ''}
+              onChange={(c) => {
+                updateArea(area.id, { color: c }).catch(() => {})
+                setOpen(false)
+              }}
+            />
+            {parent && (
+              <button
+                type="button"
+                className={`rounded-full px-3 py-1 text-xs font-medium ${inherits ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-surface hover:text-fg'}`}
+                onClick={() => {
+                  updateArea(area.id, { color: null }).catch(() => {})
+                  setOpen(false)
+                }}
+              >
+                {t.area_inherit}
+              </button>
+            )}
+          </div>
+          {!area.children.length && (
+            <label className="flex items-center gap-2 text-sm">
+              <span className="shrink-0 text-muted">{t.area_parent}</span>
+              <ParentSelect
+                value={area.parent_id}
+                exclude={area.id}
+                onChange={(p) =>
+                  // virar área principal exige cor própria: fica com a que estava usando
+                  updateArea(area.id, p ? { parent_id: p, color: null } : { parent_id: null, color: area.own_color ?? area.color }).catch(() => alert(t.error_generic))
+                }
+              />
+            </label>
+          )}
         </div>
       )}
     </li>

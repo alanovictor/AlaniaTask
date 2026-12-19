@@ -103,7 +103,7 @@ export function Recurring() {
                       {r.time.slice(0, 5)}
                     </span>
                   )}
-                  {area && <AreaChip name={area.name} color={area.color} />}
+                  {area && <AreaChip name={area.label} color={area.color} />}
                   <span>{t.generated_n(r.generated_count)}</span>
                 </div>
               </div>

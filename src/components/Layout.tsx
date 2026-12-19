@@ -1,7 +1,7 @@
 import { isOutOfOrder } from '../lib/projects'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Sun, ListTodo, Columns3, PauseCircle, FolderKanban, CalendarRange, ShieldCheck, Repeat, Settings, LogOut, PanelLeftClose, PanelLeftOpen, Menu, Plus, X } from 'lucide-react'
+import { Sun, ListTodo, Columns3, PauseCircle, FolderKanban, CalendarRange, ShieldCheck, Repeat, Settings, LogOut, PanelLeftClose, PanelLeftOpen, Menu, Plus, X, ChevronRight } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useSettings } from '../lib/settings'
 import { useData } from '../lib/data'
@@ -10,6 +10,7 @@ import { useEditor } from './TaskEditor'
 import { NewAreaModal } from './AreaModal'
 
 const COLLAPSE_KEY = 'alania.sidebarCollapsed'
+const AREAS_OPEN_KEY = 'alania.areasOpen'
 
 export function Logo({ size = 32 }: { size?: number }) {
   return (
@@ -35,6 +36,24 @@ export function Layout({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false)
   const [newArea, setNewArea] = useState(false)
   const activeArea = new URLSearchParams(location.search).get('area')
+  // áreas com as subáreas abertas no menu (lembra entre visitas)
+  const [openAreas, setOpenAreas] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(AREAS_OPEN_KEY) ?? '[]')
+    } catch {
+      return []
+    }
+  })
+  const toggleArea = (id: string) =>
+    setOpenAreas((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+      try {
+        localStorage.setItem(AREAS_OPEN_KEY, JSON.stringify(next))
+      } catch {
+        /* sem armazenamento */
+      }
+      return next
+    })
 
   useEffect(() => setDrawer(false), [location.pathname, location.search])
 
@@ -167,18 +186,31 @@ export function Layout({ children }: { children: ReactNode }) {
               </button>
             ) : (
               areas.map((a) => {
+                const parent = a.parent_id ? areas.find((p) => p.id === a.parent_id) : undefined
+                // subárea só aparece com a mãe aberta (ou se for a área que está sendo vista)
+                if (parent && !openAreas.includes(parent.id) && activeArea !== a.id) return null
                 const active = location.pathname === '/tasks' && activeArea === a.id
                 const count = tasks.filter((x) => inArea(x.area_id, a.id) && isOpen(x)).length
+                const expanded = openAreas.includes(a.id)
                 return (
-                  <Link
-                    key={a.id}
-                    to={`/tasks?area=${a.id}`}
-                    className={`flex items-center gap-3 rounded-xl py-2 pr-3 text-sm transition-colors ${a.parent_id ? 'pl-8' : 'pl-3'} ${active ? 'bg-accent-soft text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg'}`}
-                  >
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: a.color }} />
-                    <span className="flex-1 truncate">{a.name}</span>
-                    {count > 0 && <span className="text-xs text-muted">{count}</span>}
-                  </Link>
+                  <div key={a.id} className={`flex items-center rounded-xl transition-colors ${active ? 'bg-accent-soft text-fg' : 'text-muted hover:bg-surface-2 hover:text-fg'}`}>
+                    <Link to={`/tasks?area=${a.id}`} className={`flex min-w-0 flex-1 items-center gap-3 py-2 text-sm ${a.parent_id ? 'pl-8' : 'pl-3'} ${a.children.length ? 'pr-1' : 'pr-3'}`}>
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-[4px]" style={{ background: a.color }} />
+                      <span className="flex-1 truncate">{a.name}</span>
+                      {count > 0 && <span className="text-xs text-muted">{count}</span>}
+                    </Link>
+                    {a.children.length > 0 && (
+                      <button
+                        onClick={() => toggleArea(a.id)}
+                        className="mr-1 grid h-7 w-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg"
+                        aria-label={expanded ? t.hide_subareas : t.show_subareas}
+                        aria-expanded={expanded}
+                        title={expanded ? t.hide_subareas : t.show_subareas}
+                      >
+                        <ChevronRight size={16} className={`transition-transform ${expanded ? 'rotate-90' : ''}`} />
+                      </button>
+                    )}
+                  </div>
                 )
               })
             )}

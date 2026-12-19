@@ -139,9 +139,20 @@ function Card({ title, hint, children }: { title: string; hint?: string; childre
 
 function AreaRow({ area, count, onDelete }: { area: Area; count: number; onDelete: () => void }) {
   const { t } = useSettings()
-  const { updateArea, areaById } = useData()
+  const { updateArea, areaById, addArea } = useData()
   const [name, setName] = useState(area.name)
   const [open, setOpen] = useState(false)
+  const [subName, setSubName] = useState<string | null>(null)
+  const addSub = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!subName?.trim()) return
+    try {
+      await addArea(subName, null, area.id)
+      setSubName(null)
+    } catch {
+      alert(t.error_generic)
+    }
+  }
   const parent = area.parent_id ? areaById.get(area.parent_id) : undefined
   const inherits = !!parent && !area.own_color
   return (
@@ -162,10 +173,29 @@ function AreaRow({ area, count, onDelete }: { area: Area; count: number; onDelet
           onBlur={() => name.trim() && name !== area.name && updateArea(area.id, { name: name.trim() }).catch(() => setName(area.name))}
         />
         <span className="text-xs text-muted">{count}</span>
+        {!parent && (
+          <button
+            className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-muted hover:bg-surface hover:text-fg"
+            onClick={() => setSubName(subName === null ? '' : null)}
+            title={t.add_subarea}
+          >
+            <Plus size={14} />
+            {t.subarea}
+          </button>
+        )}
         <button className="p-1 text-muted hover:text-danger" onClick={onDelete} aria-label="Excluir">
           <Trash2 size={16} />
         </button>
       </div>
+      {subName !== null && (
+        <form onSubmit={addSub} className="mt-2.5 flex gap-2">
+          <input autoFocus className="input" placeholder={t.subarea_name_ph} value={subName} maxLength={60} onChange={(e) => setSubName(e.target.value)} />
+          <button className="btn btn-primary shrink-0" disabled={!subName.trim()}>
+            <Plus size={18} />
+            <span className="hidden sm:inline">{t.add}</span>
+          </button>
+        </form>
+      )}
       {open && (
         <div className="mt-2.5 space-y-3">
           <div className="flex flex-wrap items-center gap-2">

@@ -279,7 +279,8 @@ const VIEW_KEY = 'alania.projectView'
 export function ProjectDetail() {
   const { id } = useParams()
   const { t } = useSettings()
-  const { projectById, depIndex, taskById } = useData()
+  const { projectById, depIndex, taskById, deleteProject } = useData()
+  const navigate = useNavigate()
   const { openNew, openEdit } = useEditor()
   const project = id ? projectById.get(id) : undefined
   const s = useProjectStats(id)
@@ -339,9 +340,27 @@ export function ProjectDetail() {
             <h1 className="text-2xl font-bold tracking-tight break-words sm:text-3xl">{project.name}</h1>
             {project.description && <p className="mt-1 text-sm whitespace-pre-line text-muted">{project.description}</p>}
           </div>
-          <button className="btn btn-ghost -mr-1 p-2" onClick={() => setEditing(true)} aria-label={t.edit_project} title={t.edit_project}>
-            <Pencil size={18} />
-          </button>
+          <div className="-mr-1 flex shrink-0">
+            <button className="btn btn-ghost p-2" onClick={() => setEditing(true)} aria-label={t.edit_project} title={t.edit_project}>
+              <Pencil size={18} />
+            </button>
+            <button
+              className="btn btn-ghost p-2 text-muted hover:text-danger"
+              aria-label={t.delete_project}
+              title={t.delete_project}
+              onClick={async () => {
+                if (!confirm(t.confirm_delete_project)) return
+                try {
+                  await deleteProject(project.id)
+                  navigate('/projects')
+                } catch {
+                  alert(t.error_generic)
+                }
+              }}
+            >
+              <Trash2 size={18} />
+            </button>
+          </div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted">
           {project.status !== 'active' && <span className="rounded-full bg-surface-2 px-2 py-0.5 font-semibold">{t[`ps_${project.status}`]}</span>}

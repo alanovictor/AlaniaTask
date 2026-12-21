@@ -151,7 +151,7 @@ export function Layout({ children }: { children: ReactNode }) {
   ]
 
   const nav = (isCollapsed: boolean) => (
-    <nav className="flex flex-1 flex-col gap-1">
+    <nav className="scrollbar-thin -mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-1">
       {items.map(({ to, label, icon: Icon, badge }) => (
         <NavLink
           key={to}
@@ -171,14 +171,14 @@ export function Layout({ children }: { children: ReactNode }) {
       ))}
 
       {!isCollapsed && (
-        <div className="mt-5 flex min-h-0 flex-col">
+        <div className="mt-5 flex shrink-0 flex-col">
           <div className="mb-1 flex items-center justify-between px-3">
             <span className="text-[11px] font-semibold tracking-wider text-muted uppercase">{t.areas}</span>
             <button onClick={() => setNewArea(true)} className="-mr-1.5 rounded-lg p-1 text-muted hover:bg-surface-2 hover:text-fg" title={t.new_area} aria-label={t.new_area}>
               <Plus size={16} />
             </button>
           </div>
-          <div className="scrollbar-thin -mx-1 overflow-y-auto px-1">
+          <div>
             {areas.length === 0 ? (
               <button onClick={() => setNewArea(true)} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-muted hover:bg-surface-2 hover:text-fg">
                 <Plus size={16} />
@@ -218,7 +218,7 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <div className="flex-1" />
+      <div className="min-h-2 flex-1" />
       <NavLink
         to="/settings"
         title={isCollapsed ? t.nav_settings : undefined}

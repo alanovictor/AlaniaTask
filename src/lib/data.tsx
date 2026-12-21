@@ -59,6 +59,8 @@ interface DataCtx {
   addArea: (name: string, color: string | null, parentId?: string | null) => Promise<void>
   updateArea: (id: string, patch: Partial<Pick<AreaRow, 'name' | 'color' | 'parent_id'>>) => Promise<void>
   deleteArea: (id: string) => Promise<void>
+  /** grava a nova ordem de um grupo de áreas irmãs (principais, ou subáreas da mesma mãe) */
+  reorderAreas: (ids: string[]) => Promise<void>
   saveRecurrence: (d: RecurrenceDraft) => Promise<void>
   setRecurrenceActive: (id: string, active: boolean) => Promise<void>
   deleteRecurrence: (id: string) => Promise<void>
@@ -82,6 +84,7 @@ const TASK_SELECT = '*, subtasks(*), task_tags(tag_id)'
 
 /** Ordena em árvore (mãe seguida das subáreas) e resolve cor/rótulo. */
 export function resolveAreas(rows: AreaRow[]): Area[] {
+  rows = [...rows].sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
   const byId = new Map(rows.map((r) => [r.id, r]))
   const tops = rows.filter((r) => !r.parent_id || !byId.has(r.parent_id))
   const out: Area[] = []
@@ -296,6 +299,26 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [reload],
   )
 
+  const reorderAreas = useCallback(
+    async (ids: string[]) => {
+      // reaproveita as posições que o grupo já ocupa, só trocando quem fica em cada uma
+      const current = new Map(areaRows.map((a) => [a.id, a.position]))
+      const slots = ids.map((id) => current.get(id) ?? 0).sort((a, b) => a - b)
+      // posições repetidas (áreas antigas) viram sequência a partir da menor
+      for (let i = 1; i < slots.length; i++) if (slots[i] <= slots[i - 1]) slots[i] = slots[i - 1] + 1
+      const pos = new Map(ids.map((id, i) => [id, slots[i]]))
+      const changed = ids.filter((id) => current.get(id) !== pos.get(id))
+      if (!changed.length) return
+      setAreas((prev) => prev.map((a) => (pos.has(a.id) ? { ...a, position: pos.get(a.id)! } : a)))
+      const results = await Promise.all(changed.map((id) => supabase.from('areas').update({ position: pos.get(id) }).eq('id', id)))
+      if (results.some((x) => x.error)) {
+        await reload()
+        throw results.find((x) => x.error)!.error
+      }
+    },
+    [areaRows, reload],
+  )
+
   const deleteArea = useCallback(
     async (id: string) => {
       const { error } = await supabase.from('areas').delete().eq('id', id)
@@ -422,6 +445,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       addArea,
       updateArea,
       deleteArea,
+      reorderAreas,
       saveRecurrence,
       setRecurrenceActive,
       deleteRecurrence,
@@ -429,7 +453,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       deleteProject,
       linkTasks,
     }),
-    [loading, error, areas, areaById, tags, tasks, recurrences, projects, deps, saveProject, deleteProject, linkTasks, saveRecurrence, setRecurrenceActive, deleteRecurrence, reload, saveTask, patchTask, toggleSubtask, deleteTask, addArea, updateArea, deleteArea],
+    [loading, error, areas, areaById, tags, tasks, recurrences, projects, deps, saveProject, deleteProject, linkTasks, saveRecurrence, setRecurrenceActive, deleteRecurrence, reload, saveTask, patchTask, toggleSubtask, deleteTask, addArea, updateArea, deleteArea, reorderAreas],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
